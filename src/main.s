@@ -50,6 +50,7 @@ OBJ_SIZE    = 10            ; x0, x1 (pairs), y0, y1 (rows), walk column ($FF: n
 HERO_W      = 3
 HERO_H      = 44
 INV_MAX     = 16
+INV_SHOWN   = 3             ; items shown (lines 1-3; line 0: the active hero's name)
 TEXT_ROW    = 129           ; the sentence line
 UI_ROW      = 142           ; the verbs' and the inventory's first line (12 rows apart)
 INV_COL     = 14
@@ -127,6 +128,10 @@ clickN      = $6A           ; clicks so far (mod 256)
 talking     = $67           ; 1: a speech waits for the button
 warpX       = $68           ; (non-zero: the cursor goes to warpX - 1, warpY)
 warpY       = $69
+pcol        = $6B           ; OpPatch: the patch's place
+pcol2       = $6C
+prow        = $6D
+prow2       = $6E
 ; Unpack
 src         = $70           ; 2 bytes
 dst         = $72           ; 2 bytes
@@ -479,7 +484,10 @@ FindHover:
         bcc     @done
         cmp     #ARROW_COL
         bcs     @done
-        lda     t0                  ; an item: inv[top + line]
+        lda     t0                  ; an item: inv[top + line - 1] (line 0: the hero's name)
+        beq     @done
+        sec
+        sbc     #1
         ldx     hero
         clc
         adc     invTop,x
@@ -592,14 +600,15 @@ Click:
 @none:  rts
 @inv:   cmp     #ARROW_COL
         bcc     @item
-        lda     t0                  ; the arrows: up (line 0), down (line 3)
+        lda     t0                  ; the arrows: up (line 1), down (line 3)
+        cmp     #1
         beq     @up
         cmp     #3
         bne     @none
         ldx     hero
         lda     invTop,x
         clc
-        adc     #4
+        adc     #INV_SHOWN
         cmp     invN,x
         bcs     @none
         inc     invTop,x
@@ -1183,10 +1192,26 @@ DrawInventory:
         lda     #48
         sta     bh
         jsr     ClearBlock
+        lda     #INV_COL            ; the active hero's name
+        sta     tcol
+        lda     #UI_ROW
+        sta     trow
+        ldx     hero
+        lda     HeroColor,x
+        sta     color
+        lda     #0
+        sta     palBit
+        lda     HeroNameLo,x
+        sta     sptr
+        lda     HeroNameHi,x
+        sta     sptr+1
+        jsr     Print
+        lda     #':'
+        jsr     PrintChar
         lda     #0
         sta     t7
 @l:     ldx     t7
-        lda     UiRows,x
+        lda     UiRows+1,x
         sta     trow
         lda     #INV_COL
         sta     tcol
@@ -1207,7 +1232,7 @@ DrawInventory:
         jsr     Print
 @n:     inc     t7
         lda     t7
-        cmp     #4
+        cmp     #INV_SHOWN
         bcc     @l
         ; the arrows, when there is more
         lda     #$FF
@@ -1217,14 +1242,14 @@ DrawInventory:
         beq     :+
         lda     #ARROW_COL
         sta     tcol
-        lda     #UI_ROW
+        lda     #UI_ROW + 12
         sta     trow
         lda     #'^'
         jsr     PrintChar
 :       ldx     hero
         lda     invTop,x
         clc
-        adc     #4
+        adc     #INV_SHOWN
         cmp     invN,x
         bcs     :+
         lda     #ARROW_COL
@@ -1296,7 +1321,7 @@ ShowSentence:
         ldx     #V_IR
         lda     hover               ; nothing chosen and nothing under it: silence
         bne     :+
-        jmp     @who
+        rts
 :       lda     VerbLo,x
         sta     sptr
         lda     VerbHi,x
@@ -1311,7 +1336,7 @@ ShowSentence:
         jsr     Print
         inc     tcol
         lda     needTwo
-        beq     @who
+        beq     @end
         lda     #$55
         sta     color
         lda     verb
@@ -1329,19 +1354,10 @@ ShowSentence:
         lda     #$FF
         sta     color
 @hov:   lda     hover
-        beq     @who
+        beq     @end
         jsr     NamePtr
-        jsr     Print
-@who:   lda     #23                 ; the active hero's name, at the right
-        sta     tcol
-        ldx     hero
-        lda     HeroColor,x
-        sta     color
-        lda     HeroNameLo,x
-        sta     sptr
-        lda     HeroNameHi,x
-        sta     sptr+1
         jmp     Print
+@end:   rts
 
 StrCom:     .byte   "com", 0
 StrPara:    .byte   "para", 0
@@ -1793,9 +1809,57 @@ OpPatch:
         jsr     Fetch2
         jsr     PatchPage2
         jsr     CursorOff
-        jsr     Restore             ; (bcol, brow, bw, bh: the patch's place)
-        jsr     RedrawHeroes
-        jmp     ScriptNext
+        lda     bcol                ; (the patch's place, kept: Restore moves brow, bh)
+        sta     pcol
+        clc
+        adc     bw
+        sta     pcol2
+        lda     brow
+        sta     prow
+        clc
+        adc     bh
+        sta     prow2
+        jsr     Restore
+        jsr     OtherHere           ; the heroes it covers, drawn again
+        beq     :+
+        ldx     other
+        jsr     Covered
+        bcc     :+
+        ldx     other
+        jsr     DrawHero
+:       ldx     hero
+        jsr     Covered
+        bcc     :+
+        ldx     hero
+        jsr     DrawHero
+:       jmp     ScriptNext
+
+; X = a hero: C = 1 if its rectangle meets pcol..pcol2 - 1, prow..prow2 - 1
+Covered:
+        lda     heroX,x             ; hero right (x + 3) > pcol and hero left < pcol2
+        clc
+        adc     #HERO_W
+        cmp     pcol
+        beq     @no
+        bcc     @no
+        lda     heroX,x
+        cmp     pcol2
+        bcs     @no
+        lda     ROOM_FLOOR          ; rows: floor + 1 > prow and floor - 43 < prow2
+        clc
+        adc     #1
+        cmp     prow
+        beq     @no
+        bcc     @no
+        lda     ROOM_FLOOR
+        sec
+        sbc     #HERO_H - 1
+        cmp     prow2
+        bcs     @no
+        sec
+        rts
+@no:    clc
+        rts
 OpPatch2:
         jsr     Fetch2
         jsr     PatchPage2
@@ -2038,7 +2102,7 @@ TakeFrom:
         lda     invTop,x            ; the scroll stays in range
         beq     @out
         clc
-        adc     #4
+        adc     #INV_SHOWN
         cmp     invN,x
         bcc     @out
         beq     @out

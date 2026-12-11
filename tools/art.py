@@ -1143,41 +1143,57 @@ def layout():
     return L
 
 
+def saci(g, x, y, scale=1.0, col=K):
+    """The Saci in silhouette (one leg), the red cap, the pipe and its smoke: x, y the cap's tip."""
+    def P(dx, dy):
+        return (x + dx * scale, y + dy * scale)
+    poly(g, [P(-2, 0), P(2, 14), P(-6, 15)], R)                     # the cap, bent back
+    ellipse(g, x - 1 * scale, y + 20 * scale, 3.4 * scale, 6 * scale, col)          # the head
+    poly(g, [P(-4, 26), P(3, 26), P(4, 46), P(-5, 46)], col)        # the body
+    poly(g, [P(-4, 28), P(-10, 40), P(-8, 41), P(-3, 32)], col)     # the arms, hands on the hip
+    poly(g, [P(3, 28), P(8, 38), P(6, 40), P(2, 32)], col)
+    poly(g, [P(-2, 46), P(1, 46), P(1, 66), P(-2, 66)], col)        # the one leg
+    poly(g, [P(-3, 65), P(4, 65), P(4, 68), P(-3, 68)], col)
+    line(g, x + 2 * scale, y + 22 * scale, x + 7 * scale, y + 23 * scale, col)      # the pipe
+    g.rect(int(x + 7 * scale), int(y + 20 * scale), 2, 3, col)
+    for k in range(6):                                              # the smoke
+        g.set(int(x + 9 * scale + k * 1.2), int(y + 17 * scale - 3 * k), W)
+    g.set(int(x + 0.5 * scale), int(y + 19 * scale), W)              # the eye
+
+
 def screens():
     """The title and the ending (whole screens, 192 rows)."""
     t = Grid()
-    night_sky(t, 150, seed=101, glow=0.35)
-    moon(t, 112, 26, 12)
-    hills(t, 150, 36, 33, K)
-    house_front(t, 18, 66, 104, 146)
-    t.rect(38, 126, 8, 20, B)
-    for y in range(150, 192):
+    night_sky(t, 140, seed=101, glow=0.35)
+    ellipse(t, 106, 92, 24, 42, lambda x, y: W if BAYER(x, y) < 15 else B)   # a big moon
+    hills(t, 146, 30, 33, K)
+    house_front(t, 12, 56, 106, 146)
+    t.rect(32, 128, 8, 18, B)
+    for x in range(64, 139, 10):                                    # the fence
+        t.rect(x, 128, 2, 22, W)
+    t.rect(64, 132, 76, 2, W)
+    t.rect(64, 142, 76, 2, W)
+    t.rect(103, 116, 5, 34, W)                                      # the post the Saci stands on
+    saci(t, 106, 42, 1.1)
+    for y in range(146, 172):
         for x in range(140):
-            t.mix(x, y, G, K, 0.18)
-    bigtext(t, 6, 4, 'A Fazenda', W, 2, 3, shadow=B)
-    bigtext(t, 32, 40, 'do Saci', W, 2, 3, shadow=B)
-    sx, sy = 98, 112                        # the Saci on a fence post: the red cap, the pipe
-    t.rect(sx, sy + 24, 18, 40, W)
-    dith(t, sx + 1, sy + 24, sx + 16, sy + 63, K, W, 0.35)
-    ellipse(t, sx + 9, sy + 4, 4, 6, K)
-    poly(t, [(sx + 4, sy), (sx + 14, sy), (sx + 18, sy - 14), (sx + 10, sy - 6)], R)
-    t.set(sx + 11, sy + 3, W)
-    t.rect(sx + 6, sy + 10, 6, 10, K)
-    t.rect(sx + 8, sy + 20, 2, 4, K)
-    line(t, sx + 12, sy + 7, sx + 17, sy + 8, W)
-    for i in range(5):
-        t.set(sx + 18 + i, sy + 5 - 2 * i, W)
-    text(t, 20, 176, 'por Claude & Ramurti', G)
+            t.mix(x, y, G, K, 0.25 * (172 - y) / 26)
+    t.rect(0, 172, 140, 20, K)
+    bigtext(t, 4, 4, 'A Fazenda', W, 2, 3, shadow=B)
+    bigtext(t, 4, 40, 'do Saci', W, 2, 3, shadow=B)
+    text(t, 20, 177, 'por Claude & Ramurti', G)
     e = Grid()
-    vgrad(e, 0, 0, 139, 110, C, K, 0.9, 0.2)
-    ellipse(e, 70, 110, 22, 30, lambda x, y: R if (x + y) % 2 else W)
-    hills(e, 120, 26, 41, K)
-    house_front(e, 20, 70, 74, 120)
-    for y in range(121, 192):
+    vgrad(e, 0, 0, 139, 118, C, K, 0.85, 0.15)
+    ellipse(e, 108, 112, 16, 28, lambda x, y: R if (x + y) % 2 else W)       # the sunrise
+    hills(e, 124, 24, 41, K)
+    house_front(e, 20, 70, 80, 124)
+    for y in range(125, 172):
         for x in range(140):
-            e.mix(x, y, G, K, 0.4)
-    bigtext(e, 34, 128, 'F I M', W, 2, 3, shadow=B)
-    text(e, 6, 176, 'A fazenda é sua. Obrigado!', W)
+            e.mix(x, y, G, K, 0.45)
+    saci(e, 84, 70, 0.75)
+    e.rect(0, 172, 140, 20, K)
+    bigtext(e, 34, 128, 'F I M', W, 2, 3, shadow=K)
+    text(e, 6, 177, 'A fazenda é sua. Obrigado!', W)
     return t, e
 
 

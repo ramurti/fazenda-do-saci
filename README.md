@@ -5,7 +5,8 @@ interface), in the style of the late-80s verb-and-cursor adventures. The story, 
 puzzles, texts, font and music are this project's own; the creatures are from Brazilian folklore.
 The screens are in Portuguese. Disk only.
 
-> Status: **being built** (see the plan at the end). The owner play-tests when it is finished.
+> Status: **complete and playable** from start to end (the walkthrough is played by a bot in the
+> emulator, `tools/play.py`); waiting for the owner's play-test. How to play: `INSTRUCTIONS.txt`.
 
 ## The story
 
@@ -25,8 +26,10 @@ Mula-sem-cabeça**, under a curse; **Dr. Grileiro** and his dog.
 
 ## Playing
 
-- Two heroes, **VOCÊ** (blue) and **LÚCIA** (green). **TROCAR** switches between them; each one
-  keeps a place and an inventory. Some puzzles need both: one holds, the other acts.
+- Two heroes, **VOCÊ** (a striped shirt) and **LÚCIA** (a green dress). **TROCAR** switches
+  between them; each one keeps a place and an inventory (its name heads the inventory). The other
+  hero follows through the exits, unless holding something. Some puzzles need both: one holds,
+  the other acts.
 - The cursor moves with the arrows (or a joystick); the button (SPACE) clicks. Click a verb, then
   something in the room or in the inventory (and, for USAR ... COM ... and DAR ... PARA ...,
   a second thing). Clicking in the room with no verb walks there.
@@ -60,11 +63,12 @@ Mula-sem-cabeça**, under a curse; **Dr. Grileiro** and his dog.
 
 ## The puzzles (the solution, in order of dependence)
 
-1. COZINHA: talk to Dona Zefa (the legends; she gives the **fósforos**); take a **pão de queijo**.
+1. COZINHA: talk to Dona Zefa (the legends, then a hint for the next step each time); take a
+   **pão de queijo** and the **fósforos**.
 2. PAIOL: take the **lampião** and the **escada**; light the lantern with the matches.
 3. SALA: look at / open the portrait: a **chave pequena**.
 4. CORREDOR: one hero uses the ladder (holds it), switch, the other climbs to the SÓTÃO.
-5. SÓTÃO: dark without the lit lantern; open the chest with the small key: grandpa's **diário**
+5. SÓTÃO: dark unless the one who climbs carries the lit lantern (DAR it first); open the chest with the small key: grandpa's **diário**
    (how to free the Mula, what the Saci needs, the forest's rule).
 6. ESCRITÓRIO: the **mapa**: "na mata, ande sempre CONTRA as pegadas".
 7. QUINTAL: the **balde**; TERREIRO: fill it at the well; PAIOL: pour it on Seu Tião. Awake, he
@@ -91,15 +95,27 @@ Mula-sem-cabeça**, under a curse; **Dr. Grileiro** and his dog.
   (`$2000`) is shown; page 2 (`$A000`) keeps the room's picture clean (what is behind the heroes,
   the cursor and the texts); the room being played is loaded from the disk into the RAM under the
   ROM (`$C200-$FFFF`). The disk reader of the boot loader stays at `$0400-$07FF`, callable.
-- Screen: rows 0-127 the room (280 x 128); row 129-139 the sentence ("USAR escada COM ...");
-  rows 141-191 the verbs (left) and the active hero's inventory (right, scrollable).
+- Screen: rows 0-127 the room (280 x 128); rows 129-139 the sentence ("usar escada com ...");
+  rows 142-189 the verbs (left) and, at the right, the active hero's name and three of its things
+  (scrolled by the arrows). The texts: 28 columns of 10 pixels, every dot a whole pixel pair (no
+  color fringes).
+- The cursor is drawn in XOR; the speeches in a black box over the top of the room (the room
+  comes back from page 2). A room's tick script runs every ~25 frames (the Mula's gallop, the
+  Saci's whistle); a tune stops at the button without losing the click.
 - The heroes: masked sprites (3 bytes x 44 rows, palette 0) that walk along the room's floor a
   byte at a time, with walking frames.
 - The game's content is written in `tools/game.py` (rooms, objects, hotspots, texts and the
-  scripts as Python calls) and compiled by `tools/compile.py` to bytecode, run by the 6502
-  interpreter in `src/script.s`; `tools/sim.py` runs the same bytecode in Python: the walkthrough
-  test and the dead-end search work there before the emulator.
-- The art is drawn by `tools/mkrooms.py` (this project's own, procedural).
+  scripts as Python calls, `tools/script.py`) and compiled by `tools/compile.py`: the resident
+  data at `$0900` (the font, the names, the global handlers), one pack per room (header, objects,
+  handlers, scripts, texts, picture patches, the LZ picture) built for `$E000`, and the equates
+  for the engine. The 6502 runs the scripts' bytecode (`RunScript` in `src/main.s`).
+- The art is drawn in code (`tools/art.py`: the places, the patches as changed versions of a
+  picture, the title and the ending; `tools/sprites.py`: the heroes, an even- and an odd-column
+  version of each frame; `tools/font.py`: the font).
+- `tools/play.py` plays the walkthrough in the headless emulator (`build/run -C`, the zero page
+  and the game's variables to the bot every step; the bot places the cursor with the engine's
+  warp hook and presses the button): it must reach THE END (about 245 s emulated). With
+  `-- -s TIME:FILE.ppm` it takes screenshots of the same run.
 
 ## Building
 
@@ -108,17 +124,22 @@ python3 -m venv .venv && .venv/bin/pip install pillow py65
 make            # build/saci.dsk (boots with CALL 49408)
 make dist       # dist/: the disk and INSTRUCTIONS.txt
 make run        # build/run, the headless emulator (from ../emulador-tk2000/src) used by the tests
+.venv/bin/python3 tools/play.py     # the walkthrough, played in the emulator
+.venv/bin/python3 tools/art.py      # build/rooms.png, build/screens.png: all the pictures
 ```
+
+Needs `ca65`/`ld65` (cc65) and, for `make run`, SDL2.
 
 ## The plan
 
-- [ ] 1. Disk: the boot loader with a resident, callable page reader; a room loaded at run time
-- [ ] 2. Screen: the font (upper and lower case, accents), the verbs, the inventory, the
+- [x] 1. Disk: the boot loader with a resident, callable page reader; a room loaded at run time
+- [x] 2. Screen: the font (upper and lower case, accents), the verbs, the inventory, the
       sentence line, the cursor
-- [ ] 3. Rooms: the picture from the disk, the heroes walking, the exits
-- [ ] 4. Scripts: the compiler, the 6502 interpreter, the Python simulator, the walkthrough test
-- [ ] 5. The content: the 20 places, the objects, the puzzles, the texts
-- [ ] 6. Title, music, sounds, the ending
-- [ ] 7. Tests: the walkthrough in the simulator and played with the keys in the emulator; the
-      dead-end search
-- [ ] 8. dist/, INSTRUCTIONS.txt, the public repo
+- [x] 3. Rooms: the picture from the disk, the heroes walking, the exits
+- [x] 4. Scripts: the compiler, the 6502 interpreter, the walkthrough test
+- [x] 5. The content: the 20 places, the objects, the puzzles, the texts
+- [x] 6. Title, music, sounds, the ending
+- [x] 7. Tests: the walkthrough played in the emulator (tools/play.py); the cursor's arrows
+      and the button checked by hand in the emulator
+- [x] 8. dist/, INSTRUCTIONS.txt, the public repo
+- [ ] 9. The owner's play-test and the changes it brings

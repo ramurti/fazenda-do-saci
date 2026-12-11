@@ -1,0 +1,74 @@
+A FAZENDA DO SACI - para o Microdigital TK2000 II Color (64K, com interface de disco)
+==================================================================================
+
+Minas Gerais, 1984. O vovô Firmino deixou a Fazenda Boa Vista para você e para a
+sua prima Lúcia, com uma condição: passar UMA noite lá. Mas a noite está
+esquisita: o relógio anda para trás, as vacas foram ordenhadas ao contrário, e o
+Saci que mora no bambuzal sumiu. Sem ele, as lendas da fazenda andam soltas. E um
+tal de Dr. Grileiro quer ver vocês longe dali antes do sol nascer...
+
+Uma aventura de apontar e clicar, com textos em português.
+
+
+COMO CARREGAR
+-------------
+Só em disco. Insira o disco  saci.dsk  na interface de disco e digite
+CALL 49408  (RETURN). A tela de abertura aparece em poucos segundos; aperte o
+botão (ou ESPAÇO) para começar. Deixe o disco na unidade: os lugares da
+fazenda são lidos do disco enquanto você joga.
+
+No emulador: F2 > inserir disco, escolha saci.dsk, e digite CALL 49408.
+
+
+CONTROLES (só as setas e o botão, ou um joystick)
+-------------------------------------------------
+SETAS                 movem o cursor (segurando, ele acelera)
+BOTÃO (ou ESPAÇO)     clica
+                      (RETURN também clica)
+
+Embaixo da tela ficam os VERBOS (à esquerda) e as coisas que o herói da vez
+carrega (à direita; as setinhas ao lado rolam a lista quando há mais de três).
+A linha logo abaixo da cena mostra a frase que você está montando.
+
+Para agir: clique num verbo, depois em alguma coisa da cena ou da lista.
+Com USAR uma coisa da lista, e com DAR, clique depois numa segunda coisa:
+    USAR fósforos COM lampião
+    DAR pão de queijo PARA cachorro
+Clicando na cena sem verbo, o herói anda até lá. As setas brancas nas beiradas
+do chão são saídas.
+
+OS VERBOS
+    OLHAR    examinar (e ler: o diário, o mapa...)
+    PEGAR    pegar
+    USAR     usar (sozinho, ou uma coisa COM outra)
+    ABRIR    abrir
+    FALAR    conversar
+    DAR      dar uma coisa PARA alguém (ou para o outro herói)
+    IR       ir até lá (portas e saídas)
+    TROCAR   trocar de herói
+
+
+OS DOIS HERÓIS
+--------------
+VOCÊ (camisa listrada) e a LÚCIA (vestido verde). TROCAR passa o controle de um
+para o outro. Cada um carrega as próprias coisas; para passar uma coisa, use
+DAR ... PARA LÚCIA (ou PARA VOCÊ). O outro herói acompanha quando você sai de um
+lugar, a não ser que esteja segurando alguma coisa.
+
+Alguns problemas pedem os dois: um segura, o outro faz.
+
+
+DICAS
+-----
+- Converse com todo mundo, mais de uma vez. A Dona Zefa, na cozinha, sempre
+  tem um palpite para o próximo passo.
+- OLHE as coisas que você carrega: algumas são para ler.
+- Não há como morrer nem como ficar preso: tudo sempre tem solução.
+- Não há como gravar o jogo: uma partida inteira leva mais ou menos uma hora.
+
+
+CRÉDITOS
+--------
+Um jogo original de Claude & Ramurti (2026). História, personagens, desenhos,
+fonte, música e programa são deste projeto; o Saci, o Curupira e a
+Mula-sem-cabeça são do folclore brasileiro.

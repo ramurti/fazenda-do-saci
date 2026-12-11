@@ -183,10 +183,10 @@ class Bot:
         i = inv.index(item)
         top = vs[V['invTop'] + hero]
         if i < top:
-            return ('scroll', 136, UI_ROW + 4)
-        if i >= top + 4:
+            return ('scroll', 136, UI_ROW + 12 + 4)
+        if i >= top + 3:
             return ('scroll', 136, UI_ROW + 36 + 4)
-        return (INV_COL * 5 + 8, UI_ROW + 12 * (i - top) + 5)
+        return (INV_COL * 5 + 8, UI_ROW + 12 * (i - top + 1) + 5)
 
     def plan(self, action, zp, vs):
         words = action.split()
@@ -243,11 +243,13 @@ class Bot:
             room = self.room(zp)
             self.log.append('%3d %-30s (%s, %s)' % (self.ai, action, room.key if room else '?',
                                                    'VOCÊ' if zp[Z['hero']] == 0 else 'LÚCIA'))
+            self.times.append(self.n * 0.032)
             self.clicks, self.pending = self.plan(action, zp, vs)
             return self.do_click(zp, vs)
         return 0, None
 
     pending = []
+    times = []
     retries = 0
     before = None
 
@@ -365,6 +367,7 @@ def main():
     emu.kill()
     for line in bot.log:
         print(line)
+    open(os.path.join(out, 'times.txt'), 'w').write('\n'.join('%.3f' % t for t in bot.times))
     print(result)
     held = {k: flag_set(vs, C_game, k) for k in C_game.flags}
     print('flags set:', ' '.join(k for k, v in held.items() if v))
