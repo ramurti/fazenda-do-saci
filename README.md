@@ -125,6 +125,7 @@ make            # build/saci.dsk (boots with CALL 49408)
 make dist       # dist/: the disk and INSTRUCTIONS.txt
 make run        # build/run, the headless emulator (from ../emulador-tk2000/src) used by the tests
 .venv/bin/python3 tools/play.py     # the walkthrough, played in the emulator
+tools/longplay.sh                   # build/lp/fazenda-do-saci-longplay.mp4: the whole game in one take (~11 min, needs ffmpeg)
 .venv/bin/python3 tools/art.py      # build/rooms.png, build/screens.png: all the pictures
 ```
 

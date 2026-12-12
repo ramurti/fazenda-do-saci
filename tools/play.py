@@ -7,7 +7,9 @@ Checks that the game reaches its end (the flag 'fim'), logs each action and what
 Actions: "VERB thing [thing]" (a room object, an item in the active hero's inventory, or the
 other hero: voce / lucia), "TROCAR".
 
-Usage: .venv/bin/python3 tools/play.py [--shots DIR] [-- emulator options]
+Usage: .venv/bin/python3 tools/play.py [--video] [-- emulator options]
+--video: paced for watching (tools/longplay.sh): the speeches stay up long enough to be read, the
+cursor glides to each target and rests there a moment, the title and the ending play out.
 """
 import os
 import subprocess
@@ -19,7 +21,7 @@ sys.path.insert(0, HERE)
 import game as GM  # noqa: E402
 
 Z = dict(curX=0x05, curY=0x06, hero=0x09, verb=0x0A, obj1=0x0B, needTwo=0x0D, hover=0x0E,
-         loaded=0x12, idle=0x66, talking=0x67, warpX=0x68, warpY=0x69, clickN=0x6A)
+         loaded=0x12, lines=0x1A, idle=0x66, talking=0x67, warpX=0x68, warpY=0x69, clickN=0x6A)
 V = dict(gflags=0x00, heroRoom=0x20, heroX=0x22, heroHold=0x26, invN=0x28, invTop=0x2A,
          inv=0x30)
 FIRE = 16
@@ -130,6 +132,9 @@ class Bot:
         self.stable = 0
         self.log = []
         self.done = False
+        self.video = False
+        self.talk_n = None
+        self.glide = []
 
     def room(self, zp):
         return self.g.rooms[zp[Z['loaded']]] if zp[Z['loaded']] < len(self.g.rooms) else None
@@ -201,16 +206,18 @@ class Bot:
         """-> (keys, poke)"""
         self.n += 1
         if self.stage == 'boot':                    # the title: hold the button now and then
-            if zp[Z['loaded']] in (0, 0xFF) and not zp[Z['talking']] and 150 <= self.n % 60 + 150 \
-                    and self.n >= 150 and self.n % 60 < 15 and not zp[Z['idle']]:
+            if zp[Z['loaded']] in (0, 0xFF) and not zp[Z['talking']] \
+                    and self.n >= (330 if self.video else 150) and self.n % 60 < 15 and not zp[Z['idle']]:
                 return FIRE, None
             if self.n > 200 and zp[Z['idle']] and zp[Z['loaded']] != 0xFF:
                 self.stage = 'ready'
             if zp[Z['talking']]:
-                return (FIRE if self.n % 4 == 0 else 0), None
+                return self.talk(zp), None
+            self.talk_n = None
             return 0, None
         if zp[Z['talking']]:
-            return (FIRE if self.n % 4 == 0 else 0), None
+            return self.talk(zp), None
+        self.talk_n = None
         if self.wait:
             self.wait -= 1
             return 0, None
@@ -222,7 +229,7 @@ class Bot:
                     self.stable = 0
                     return 0, None
             self.stable += 1
-            if self.stable < 4:
+            if self.stable < (14 if self.video else 4):
                 return 0, None
             if self.clicks:
                 return self.do_click(zp, vs)
@@ -253,9 +260,30 @@ class Bot:
     retries = 0
     before = None
 
+    def talk(self, zp):
+        """The button for a speech: at once, or (video) after time to read it."""
+        if not self.video:
+            return FIRE if self.n % 4 == 0 else 0
+        if self.talk_n is None:
+            self.talk_n = self.n
+        need = int((1.0 + 0.75 * zp[Z['lines']]) / 0.032)
+        e = self.n - self.talk_n - need
+        return FIRE if e >= 0 and e % 6 < 2 else 0
+
     def do_click(self, zp, vs):
         x, y = self.clicks[0]
         if self.stage == 'ready':
+            if self.video:
+                x0, y0 = zp[Z['curX']], zp[Z['curY']]
+                d = max(abs(x - x0), abs(y - y0))
+                n = max(3, min(14, d // 8))
+                self.glide = []
+                for i in range(1, n):
+                    t = i / n
+                    t = t * t * (3 - 2 * t)
+                    self.glide.append((round(x0 + (x - x0) * t), round(y0 + (y - y0) * t)))
+                self.stage = 'glide'
+                return 0, None
             self.stage = 'warpy'
             return 0, (Z['warpY'], y)
         return 0, None
@@ -263,12 +291,22 @@ class Bot:
     def advance(self, zp, vs):
         """The click's later steps: warpX, then the button, then release."""
         x, y = self.clicks[0]
+        if self.stage == 'glide':
+            if not self.glide:
+                self.stage = 'warpy'
+                return 0, (Z['warpY'], y)
+            gx, gy = self.glide[0]
+            self.gphase = not getattr(self, 'gphase', False)
+            if self.gphase:
+                return 0, (Z['warpY'], gy)
+            self.glide.pop(0)
+            return 0, (Z['warpX'], gx + 1)
         if self.stage == 'warpy':
             self.stage = 'warpx'
             return 0, (Z['warpX'], x + 1)
         if self.stage == 'warpx':
             self.stage = 'fire'
-            self.wait = 2
+            self.wait = 9 if self.video else 2      # (video: a rest on the target, the sentence shows)
             return 0, None
         if self.stage == 'fire':
             self.stage = 'release'
@@ -278,12 +316,17 @@ class Bot:
             return FIRE, None
         if self.stage == 'release':
             if zp[Z['clickN']] == self.before:      # not taken (the game was busy): again
+                self.rwait = getattr(self, 'rwait', 0) + 1
+                if self.rwait < 30:                 # (it may yet be taken: a tune ending first)
+                    return 0, None
+                self.rwait = 0
                 self.retries += 1
                 assert self.retries < 50, 'the click is never taken'
                 self.stage = 'fire'
                 self.wait = 8
                 return 0, None
             self.retries = 0
+            self.rwait = 0
             self.clicks.pop(0)
             self.stage = 'ready'
             self.last_click = (zp[Z['clickN']]) & 0xFF
@@ -317,6 +360,7 @@ def main():
         C.build_room(C_game, r, art)
     actions = [a.strip() for a in WALKTHROUGH.strip().splitlines() if a.strip()]
     bot = Bot(C_game, actions)
+    bot.video = '--video' in args
     out = os.path.join(ROOT, 'build', 'play')
     os.makedirs(out, exist_ok=True)
     fo, fi = os.path.join(out, 'to-bot'), os.path.join(out, 'from-bot')
@@ -338,7 +382,10 @@ def main():
             break
         zp, vs = buf[:256], buf[256:512]
         steps += 1
-        if bot.stage in ('warpy', 'warpx', 'fire', 'release'):
+        if bot.video and bot.wait and bot.stage == 'fire':
+            bot.wait -= 1
+            keys, poke = 0, None
+        elif bot.stage in ('glide', 'warpy', 'warpx', 'fire', 'release'):
             keys, poke = bot.advance(zp, vs)
         else:
             try:
@@ -348,7 +395,7 @@ def main():
                 break
         if 'fim' in C_game.flags and flag_set(vs, C_game, 'fim') and end_steps is None:
             end_steps = steps
-        if end_steps and steps > end_steps + 400:
+        if end_steps and steps > end_steps + (2000 if bot.video else 400):
             result = 'THE END reached (%.0f s emulated)' % (steps * 0.032)
             break
         if bot.done and end_steps is None and bot.stable > 400:
@@ -364,7 +411,10 @@ def main():
         rd.close()
     except BrokenPipeError:
         pass
-    emu.kill()
+    try:
+        emu.wait(timeout=60)            # (it writes the sound file as it ends)
+    except subprocess.TimeoutExpired:
+        emu.kill()
     for line in bot.log:
         print(line)
     open(os.path.join(out, 'times.txt'), 'w').write('\n'.join('%.3f' % t for t in bot.times))
